@@ -11,7 +11,9 @@ select{flex:1}
 .arrow{font-size:0.45cm;padding:6px 12px;line-height:1}
 .icon{font-size:18px;padding:8px 10px}
 input{width:60px;padding:10px;text-align:center}
-#marks{display:none;flex-wrap:wrap;gap:6px;justify-content:center}
+#marks{position:fixed;top:0;right:0;height:100%;width:180px;background:#fff;box-shadow:-4px 0 20px #0004;z-index:10;padding:16px;box-sizing:border-box;transform:translateX(105%);transition:transform .3s;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
+#marks.open{transform:translateX(0)}
+#marks button{background:#efe8d8}
 #wrap{background:#fff;overflow:hidden}
 #wrap svg{width:100%;height:auto;display:block}
 g.word{cursor:pointer}
@@ -20,13 +22,13 @@ g.word:active path{fill:#c0392b}
 textarea{width:100%;height:80px;font-size:17px;box-sizing:border-box}
 .save{background:#16794c;color:#fff}audio{width:100%}
 </style></head><body>
+<div id="marks"></div>
 <div id="bar">
 <div class="row" style="margin-top:0">
 <button class="icon" id="bmBtn" onclick="toggleBookmark()">🔖</button>
 <button class="icon" onclick="showBookmarks()">☰</button>
 <select id="surah" oninput="go(+this.value);this.value=''"><option value="">📖 السور</option></select>
 <select id="rub" oninput="go(+this.value);this.value=''"><option value="">الأرباع</option></select></div>
-<div id="marks"></div>
 </div>
 <div id="wrap"></div>
 <div class="row"><button class="arrow" onclick="go(pageNo-1)">▶</button>
@@ -39,133 +41,31 @@ textarea{width:100%;height:80px;font-size:17px;box-sizing:border-box}
 <button class="save" onclick="save()">حفظ</button>
 <button onclick="bubble.style.display='none'">إلغاء</button>
 <button onclick="del()">مسح</button></div>
-<script> 
-  var mem={};
-var LS={
-getItem:function(k){try{return localStorage.getItem(k)}catch(e){return mem[k]||null}},
-setItem:function(k,v){try{localStorage.setItem(k,v)}catch(e){mem[k]=v}}
-};
-var pageNo=+LS.getItem("lastPage")||1,cur,aud="";
-var store=JSON.parse(LS.getItem("wordNotes")||"{}");
-var bookmarks=JSON.parse(LS.getItem("bookmarks")||"[]");
-async function go(n){
-pageNo=Math.min(604,Math.max(1,n||1));pageInput.value=pageNo;
-LS.setItem("lastPage",pageNo);
-bmBtn.textContent=bookmarks.includes(pageNo)?"📑":"🔖";
-msg.textContent="جاري تحميل الصفحة...";
-try{
-var p=String(pageNo).padStart(3,"0");
-var svg=await(await fetch("https://cdn.quran.ws/svg/elements/v2.0.0/words/pages/"+p+".svg")).text();
-wrap.innerHTML=svg;
-decorate();
-wrap.querySelectorAll("g.word").forEach(function(g){
-var key=g.getAttribute("data-word-key");
-var txt=g.getAttribute("data-rasm-uthmani")||key;
-var b=g.getBBox();
-var r=document.createElementNS("http://www.w3.org/2000/svg","rect");
-r.setAttribute("x",b.x-1);r.setAttribute("y",b.y-2);
-r.setAttribute("width",b.width+2);r.setAttribute("height",b.height+4);
-r.setAttribute("fill","transparent");
-g.appendChild(r);
-if(store[key]){
-var pin=document.createElementNS("http://www.w3.org/2000/svg","text");
-pin.setAttribute("x",b.x+b.width);pin.setAttribute("y",b.y);
-pin.setAttribute("font-size","7");pin.textContent="📌";
-g.appendChild(pin);
-}
-g.onclick=function(){openB(key,txt)};
-});
-msg.textContent="دوس على أي كلمة";
-}catch(e){msg.textContent=e.message}
-}
-function decorate(){
-var svg=wrap.querySelector("svg");
-var minX=999,maxX=0;
-wrap.querySelectorAll("g.word").forEach(function(g){
-var b=g.getBBox();
-minX=Math.min(minX,b.x);maxX=Math.max(maxX,b.x+b.width);
-});
-var lines=wrap.querySelectorAll("g.line");
-for(var i=0;i<lines.length;i++){
-if(lines[i].querySelector("g.word"))continue;
-var b=lines[i].getBBox();
-if(b.width<30)continue;
-function rect(x,y,w,h,fill,stroke){
-var r=document.createElementNS("http://www.w3.org/2000/svg","rect");
-r.setAttribute("x",x);r.setAttribute("y",y);
-r.setAttribute("width",w);r.setAttribute("height",h);
-r.setAttribute("fill",fill);r.setAttribute("stroke",stroke);
-r.setAttribute("stroke-width","1");
-svg.insertBefore(r,svg.firstChild);
-}
-rect(minX-3,b.y-4,maxX-minX+6,b.height+8,"#f7ecd0","#b8860b");
-rect(minX-1,b.y-2,maxX-minX+2,b.height+4,"none","#b8860b");
-break;
-}
-}
-function openB(k,t){
-cur=k;var p=k.split(":");
-title.textContent=t+" (سورة "+p[0]+" آية "+p[1]+" كلمة "+p[2]+")";
-var d=store[k]||{};note.value=d.text||"";aud=d.audio||"";
-player.style.display=aud?"block":"none";
-if(aud)player.src=aud;
-bubble.style.display="block";
-}
-function save(){
-store[cur]={text:note.value,audio:aud,page:pageNo};
-LS.setItem("wordNotes",JSON.stringify(store));
-bubble.style.display="none";go(pageNo);
-}
-function del(){
-delete store[cur];
-LS.setItem("wordNotes",JSON.stringify(store));
-bubble.style.display="none";go(pageNo);
-}
-audioFile.onchange=function(){
-var r=new FileReader();
-r.onload=function(){aud=r.result;player.src=aud;player.style.display="block"};
-r.readAsDataURL(this.files[0]);
-};
-function toggleBookmark(){
-if(bookmarks.includes(pageNo))bookmarks=bookmarks.filter(p=>p!=pageNo);
-else bookmarks.push(pageNo);
-bookmarks.sort((a,b)=>a-b);
-LS.setItem("bookmarks",JSON.stringify(bookmarks));
-bmBtn.textContent=bookmarks.includes(pageNo)?"📑":"🔖";
-}
-function showBookmarks(){
-marks.style.display=marks.style.display=="flex"?"none":"flex";
-marks.innerHTML=bookmarks.length?bookmarks.map(p=>'<button onclick="go('+p+')">🔖 صفحة '+p+'</button>').join(""):"مفيش صفحات محفوظة";
-  }
-  function add(id,page,label){
-var o=document.createElement("option");
-o.value=page;o.textContent=label;
-document.getElementById(id).appendChild(o);
-}
-fetch("https://api.quran.com/api/v4/chapters?language=ar").then(r=>r.json()).then(d=>{
-d.chapters.forEach(c=>add("surah",c.pages[0],c.id+". "+c.name_arabic));
-});
-var rubPages=JSON.parse(LS.getItem("rubPages")||"[]");
-function showRubs(){
-rubPages.forEach((p,i)=>add("rub",p,"الجزء "+(Math.floor(i/8)+1)+" الربع "+(i%8+1)));
-}
-function loadRubs(i){
-if(rubPages.length>=240){showRubs();return}
-i=i||1;
-var batch=[];
-for(var j=i;j<Math.min(i+10,241);j++){
-batch.push(fetch("https://api.quran.com/api/v4/verses/by_rub/"+j+"?fields=page_number&per_page=1")
-.then(r=>r.json()).then(d=>d.verses[0].page_number));
-}
-Promise.all(batch).then(function(pages){
-rubPages=rubPages.concat(pages);
-if(i+10>240){
-LS.setItem("rubPages",JSON.stringify(rubPages));
-showRubs();
-}else setTimeout(function(){loadRubs(i+10)},100);
-});
-}
-loadRubs();
+<script>
+  const B='https://raw.githubusercontent.com/quranpedia/quran-svg/main/';
+let pageNo=+localStorage.p||1,current=null,audioData=null;
+const surahs=[1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,506,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,565,566,568,569,570,572,574,575,576,577,578,579,580,581
+              function openWord(g){current=g.id.split('-').pop();
+title.textContent='صفحة '+pageNo+' كلمة '+current;
+let d=JSON.parse(localStorage[key()]||'{}');
+note.value=d.text||'';audioData=d.audio||null;
+player.style.display=audioData?'block':'none';
+if(audioData)player.src=audioData;
+bubble.style.display='block'}
+audioFile.onchange=()=>{let r=new FileReader();
+r.onload=()=>{audioData=r.result;player.src=audioData;
+player.style.display='block'};r.readAsDataURL(audioFile.files[0])};
+function save(){localStorage[key()]=JSON.stringify({text:note.value,audio:audioData});
+bubble.style.display='none';paint()}
+function del(){localStorage.removeItem(key());bubble.style.display='none';paint()}
+function bookmarks(){return JSON.parse(localStorage.bookmarks||'[]')}
+function toggleBookmark(){let a=bookmarks(),i=a.indexOf(pageNo);
+i<0?a.push(pageNo):a.splice(i,1);
+a.sort((x,y)=>x-y);localStorage.bookmarks=JSON.stringify(a);updateBm()}
+function updateBm(){bmBtn.style.background=bookmarks().includes(pageNo)?'#f7c948':'#fff'}
+function showBookmarks(){let a=bookmarks();
+marks.innerHTML='<b>🔖 البوك مارك</b>'+(a.length?a.map(p=>
+`<button onclick="marks.classList.remove('open');go(${p})">صفحة ${p}</button>`).join(''):'<span>مفيش لسه</span>');
+marks.classList.toggle('open')}
 go(pageNo);
-</script>
-</body></html>
+</script></body></html>
