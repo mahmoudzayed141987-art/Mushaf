@@ -1,91 +1,40 @@
-<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8">
-<meta name="viewport" content="width=device-width,initial-scale=1">
-<title>المصحف</title><style>
+<!DOCTYPE html><html lang="ar" dir="rtl"><head><meta charset="UTF-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>المصحف</title><style>
 body{font-family:sans-serif;background:#efe8d8;margin:0;padding:10px}
 .row{display:flex;gap:6px;justify-content:center;align-items:center;margin:8px 0}
 button,label,select{padding:10px;border:0;border-radius:10px;background:#fff}
-select{flex:1}.arrow{font-size:0.45cm;padding:6px 12px}
-.icon{font-size:18px;padding:8px 10px}
+select{flex:1}.arrow{font-size:0.45cm;padding:6px 12px}.icon{font-size:18px;padding:8px 10px}
 input{width:60px;padding:10px;text-align:center}
 #marks{position:fixed;top:0;right:0;height:100%;width:180px;background:#fff;box-shadow:-4px 0 20px #0004;z-index:10;padding:16px;box-sizing:border-box;transform:translateX(105%);transition:transform .3s;display:flex;flex-direction:column;gap:8px;overflow-y:auto}
-#marks.open{transform:translateX(0)}
-#marks button{background:#efe8d8}
-#wrap{background:#fff;overflow:hidden}
-#wrap svg{width:100%;height:auto;display:block}
-g.word{cursor:pointer}
+#marks.open{transform:translateX(0)}#marks button{background:#efe8d8}
+#wrap{background:#fff;overflow:hidden}#wrap svg{width:100%;height:auto;display:block}
+http://g.word{cursor:pointer}
 #bubble{display:none;position:fixed;inset:auto 12px 12px 12px;background:#fff;border-radius:18px;padding:16px;box-shadow:0 8px 30px #0005;z-index:9}
 textarea{width:100%;height:80px;font-size:17px;box-sizing:border-box}
 .save{background:#16794c;color:#fff}audio{width:100%}
 </style></head><body>
 <div id="marks"></div>
-<div class="row">
-<button class="icon" id="bmBtn" onclick="toggleBookmark()">🔖</button>
-<button class="icon" onclick="showBookmarks()">☰</button>
-<select id="surah" onchange="go(+this.value)"><option value="">السور</option></select>
-<select id="rub" onchange="go(+this.value)"><option value="">الأرباع</option></select></div>
+<div class="row"><button class="icon" id="bmBtn" onclick="toggleBookmark()">🔖</button><button class="icon" onclick="showBookmarks()">☰</button><select id="surah" onchange="go(+this.value)"><option value="">السور</option></select><select id="rub" onchange="go(+this.value)"><option value="">الأرباع</option></select></div>
 <div id="wrap"></div>
-<div class="row"><button class="arrow" onclick="go(pageNo-1)">▶</button>
-<input id="pageInput" type="number" onchange="go(+this.value)">
-<button class="arrow" onclick="go(pageNo+1)">◀</button></div>
+<div class="row"><button class="arrow" onclick="go(pageNo-1)">▶</button><input id="pageInput" type="number" onchange="go(+this.value)"><button class="arrow" onclick="go(pageNo+1)">◀</button></div>
 <div id="msg">دوس على أي كلمة</div>
-<div id="bubble"><b id="wtitle"></b><textarea id="note"></textarea>
-<div><label>سجل صوت<input id="audioFile" type="file" accept="audio/*" capture hidden></label></div>
-<audio id="player" controls style="display:none"></audio>
-<button class="save" onclick="save()">حفظ</button>
-<button onclick="bubble.style.display='none'">إلغاء</button>
-<button onclick="del()">مسح</button></div>
+<div id="bubble"><b id="wtitle"></b><textarea id="note"></textarea><div><label>سجل صوت<input id="audioFile" type="file" accept="audio/_" capture hidden></label></div><audio id="player" controls style="display:none"></audio><button class="save" onclick="save()">حفظ</button><button onclick="bubble.style.display='none'">إلغاء</button><button onclick="del()">مسح</button></div>
 <script>
-  var B='https://raw.githubusercontent.com/quranpedia/quran-svg/main/';
+var B='https://raw.githubusercontent.com/quranpedia/quran-svg/main/';
 var pageNo=+localStorage.p||1,current=null,audioData=null;
 var surahs=[1,2,50,77,106,128,151,177,187,208,221,235,249,255,262,267,282,293,305,312,322,332,342,350,359,367,377,385,396,404,411,415,418,428,434,440,446,453,458,467,477,483,489,496,499,502,506,511,515,518,520,523,526,528,531,534,537,542,545,549,551,553,554,556,558,560,562,564,565,566,568,569,570,572,574,575,576,577,578,579,580,581,582,583,584,585,586,587,588,589,590,591,592,593,594,595,596,597,598,599,600,601,602];
 var names='الفاتحة البقرة آل_عمران النساء المائدة الأنعام الأعراف الأنفال التوبة يونس هود يوسف الرعد إبراهيم الحجر النحل الإسراء الكهف مريم طه الأنبياء الحج المؤمنون النور الفرقان الشعراء النمل القصص العنكبوت الروم لقمان السجدة الأحزاب سبأ فاطر يس الصافات ص الزمر غافر فصلت الشورى الزخرف الدخان الجاثية الأحقاف محمد الفتح الحجرات ق الذاريات الطور النجم القمر الرحمن الواقعة الحديد المجادلة الحشر الممتحنة الصف الجمعة المنافقون التغابن الطلاق التحريم الملك القلم الحاقة المعارج نوح الجن المزمل المدثر القيامة الإنسان المرسلات النبأ النازعات عبس التكوير الانفطار المطففين الانشقاق البروج الطارق الأعلى الغاشية الفجر البلد الشمس الليل الضحى الشرح التين العلق القدر البينة الزلزلة العاديات القارعة التكاثر العصر الهمزة الفيل قريش الماعون الكوثر الكافرون النصر المسد الإخلاص الفلق الناس'.split(' ');
-names.forEach(function(n,i){surah.innerHTML+='<option value="'+surahs[i]+'">'+(i+1)+'. '+n.replace('_',' ')+'</option>'});
-for(var i=0;i<240;i++){var p=Math.min(604,1+Math.floor(i*2.512));rub.innerHTML+='<option value="'+p+'">الربع '+(i+1)+' - ص'+p+'</option>'}
-function removeSquare(){
-var svg=wrap.querySelector('svg');if(!svg)return;
-var vb=svg.viewBox.baseVal;
-svg.querySelectorAll('rect').forEach(function(r){
-if(r.closest('defs,clipPath'))return;
-try{var b=r.getBBox();
-if(b.width>vb.width*0.5&&b.height<vb.height*0.2&&b.y<vb.height*0.35)r.remove();
-}catch(e){}})}
-async function go(n){
-pageNo=Math.max(1,Math.min(604,n||1));localStorage.p=pageNo;
-pageInput.value=pageNo;msg.textContent='جاري تحميل صفحة '+pageNo;
-try{var t=await (await fetch(B+'static/pages/'+pageNo+'.svg')).text();
-wrap.innerHTML=t;removeSquare();
-msg.textContent='دوس على أي كلمة';paint();updateBm();
-document.querySelectorAll('g.word').forEach(function(g){g.onclick=function(){openWord(g)}});
-}catch(e){msg.textContent='مفيش نت'}}
-function paint(){document.querySelectorAll('g.word').forEach(function(g){
-var id=g.id.split('-').pop();
-g.querySelectorAll('path').forEach(function(p){
-p.style.fill=localStorage['n'+pageNo+'_'+id]?'#c0392b':''})}.)}
-  function openWord(g){current=g.id.split('-').pop();
-wtitle.textContent='صفحة '+pageNo+' كلمة '+current;
-var d=JSON.parse(localStorage['n'+pageNo+'_'+current]||'{}');
-note.value=d.text||'';audioData=d.audio||null;
-player.style.display=audioData?'block':'none';
-if(audioData)player.src=audioData;
-bubble.style.display='block'}
-audioFile.onchange=function(){var r=new FileReader();
-r.onload=function(){audioData=r.result;player.src=audioData;
-player.style.display='block'};r.readAsDataURL(audioFile.files[0])};
-function save(){localStorage['n'+pageNo+'_'+current]=JSON.stringify({text:note.value,audio:audioData});
-bubble.style.display='none';paint()}
-function del(){localStorage.removeItem('n'+pageNo+'_'+current);
-bubble.style.display='none';paint()}
-function bookmarks(){return JSON.parse(localStorage.bookmarks||'[]')}
-function toggleBookmark(){var a=bookmarks(),i=a.indexOf(pageNo);
-if(i<0)a.push(pageNo);else a.splice(i,1);
-a.sort(function(x,y){return x-y});
-localStorage.bookmarks=JSON.stringify(a);updateBm()}
-function updateBm(){bmBtn.style.background=bookmarks().indexOf(pageNo)>=0?'#f7c948':'#fff'}
-function showBookmarks(){
-if(marks.classList.contains('open')){marks.classList.remove('open');return}
-var a=bookmarks(),h='<b>البوك مارك</b>';
-if(!a.length)h+='<span>مفيش لسه</span>';
-a.forEach(function(p){h+='<button onclick="marks.classList.remove(\'open\');go('+p+')">صفحة '+p+'</button>'});
-marks.innerHTML=h;marks.classList.add('open')}
+http://names.forEach(function(n,i){document.getElementById('surah').innerHTML+='<option value="'+surahs[i]+'">'+(i+1)+'. '+n.replace('_',' ')+'</option>'});
+for(var i=0;i<240;i++){var p=Math.min(604,1+Math.floor(i_2.512));document.getElementById('rub').innerHTML+='<option value="'+p+'">الربع '+(i+1)+' - ص'+p+'</option>'}
+function removeSquare(){var svg=document.getElementById('wrap').querySelector('svg');if(!svg)return;var vb=svg.viewBox.baseVal;svg.querySelectorAll('rect').forEach(function(r){if(r.closest('defs,clipPath'))return;try{var b=r.getBBox();if(b.width>vb.width_0.5&&b.height<vb.height_0.2&&b.y<vb.height*0.35)r.remove()}catch(e){}})}
+async function go(n){pageNo=Math.max(1,Math.min(604,n||1));localStorage.p=pageNo;document.getElementById('pageInput').value=pageNo;document.getElementById('msg').textContent='جاري تحميل صفحة '+pageNo;try{var t=await (await fetch(B+'static/pages/'+pageNo+'.svg')).text();document.getElementById('wrap').innerHTML=t;removeSquare();document.getElementById('msg').textContent='دوس على أي كلمة';paint();updateBm();document.querySelectorAll('g.word').forEach(function(g){g.onclick=function(){openWord(g)}})}catch(e){document.getElementById('msg').textContent='مفيش نت'}}
+function paint(){document.querySelectorAll('g.word').forEach(function(g){var id=g.id.split('-').pop();g.querySelectorAll('path').forEach(function(p){p.style.fill=localStorage['n'+pageNo+'_'+id]?'#c0392b':''})})}
+function openWord(g){current=g.id.split('-').pop();document.getElementById('wtitle').textContent='صفحة '+pageNo+' كلمة '+current;var d=JSON.parse(localStorage['n'+pageNo+'_'+current]||'{}');document.getElementById('note').value=d.text||'';audioData=d.audio||null;var pl=document.getElementById('player');pl.style.display=audioData?'block':'none';if(audioData)pl.src=audioData;document.getElementById('bubble').style.display='block'}
+http://document.getElementById('audioFile').onchange=function(){var r=new FileReader();r.onload=function(){audioData=r.result;var pl=document.getElementById('player');pl.src=audioData;pl.style.display='block'};r.readAsDataURL(this.files[0])};
+function save(){localStorage['n'+pageNo+'_'+current]=JSON.stringify({text:document.getElementById('note').value,audio:audioData});document.getElementById('bubble').style.display='none';paint()}
+function del(){localStorage.removeItem('n'+pageNo+'_'+current);document.getElementById('bubble').style.display='none';paint()}
+function bookmarks(){return http://JSON.parse(localStorage.bookmarks||'[]')}
+function toggleBookmark(){var a=bookmarks(),i=a.indexOf(pageNo);if(i<0)a.push(pageNo);else http://a.splice(i,1);a.sort(function(x,y){return x-y});localStorage.bookmarks=JSON.stringify(a);updateBm()}
+function updateBm(){document.getElementById('bmBtn').style.background=bookmarks().indexOf(pageNo)>=0?'#f7c948':'#fff'}
+function showBookmarks(){var m=document.getElementById('marks');if(m.classList.contains('open')){m.classList.remove('open');return}var a=bookmarks(),h='<b>البوك مارك</b>';if(!a.length)h+='<span>مفيش لسه</span>';a.forEach(function(p){h+='<button onclick="document.getElementById(\'marks\').classList.remove(\'open\');go('+p+')">صفحة '+p+'</button>'});m.innerHTML=h;m.classList.add('open')}
 go(pageNo);
 </script></body></html>
