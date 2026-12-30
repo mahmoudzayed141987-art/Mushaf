@@ -286,5 +286,40 @@ document.addEventListener('click', function (e) {
   setInterval(fix, 400);
 })();
   </script>
+  <script>
+// حصري مجود / حصري مرتل
+(function () {
+  const pick = document.getElementById('surahPick');
+  const audio = document.getElementById('reciterAudio');
+  if (!pick || !audio || document.getElementById('husaryMode')) return;
+
+  const mode = document.createElement('select');
+  mode.id = 'husaryMode';
+  mode.style.cssText = 'width:100%;padding:9px;font:inherit;border:1px solid #d8c49a;border-radius:10px;background:#fff;margin-bottom:8px';
+  mode.innerHTML =
+    '<option value="r2">حصري مجود</option>' +
+    '<option value="r1">حصري مرتل</option>';
+  pick.before(mode);
+
+  document.querySelectorAll('#drawer p').forEach(p => {
+    if (p.textContent.includes('إذاعة القرآن')) p.style.display = 'none';
+  });
+
+  function setSrc() {
+    if (!pick.value) return;
+    const n = String(pick.value).padStart(3, '0');
+    const url = 'https://cdn.mp3quran.net/audio/mahmoud-husary/' +
+                mode.value + '/' + n + '.mp3';
+    if (audio.src !== url) audio.src = url;
+  }
+  mode.onchange = setSrc;
+  document.addEventListener('change', e => {
+    if (e.target.id === 'surahPick') setTimeout(setSrc, 80);
+  });
+  setSrc();
+  setInterval(setSrc, 600);
+})();
+      </script>
+  
 </body>
 </html>
