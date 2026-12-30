@@ -61,5 +61,48 @@ main{padding:14px 10px;min-height:calc(100dvh - 112px);touch-action:pan-y}
 </div>
 <script src="app.js?v=8"></script>
 <script src="index.js?v=11"></script>
+  <script>
+// إصلاح مسح الملاحظات: حذفها من التخزين فعليًا
+document.addEventListener('click', function (e) {
+  const btn = e.target.closest('button');
+  if (!btn) return;
+  const label = (btn.textContent || '').trim();
+  if (!/مسح|حذف|🗑|✕|×/.test(label)) return;
+
+  const box = btn.closest('li, .note, .note-item, .card, div');
+  if (!box) return;
+  const text = box.textContent.replace(label, '').trim();
+  if (!text) return;
+  const needle = text.slice(0, 30);
+
+  function purge(value) {
+    if (Array.isArray(value)) {
+      return value
+        .filter(item => !JSON.stringify(item).includes(needle))
+        .map(purge);
+    }
+    if (value && typeof value === 'object') {
+      for (const k in value) {
+        if (JSON.stringify(value[k]).includes(needle) &&
+            typeof value[k] === 'string') delete value[k];
+        else value[k] = purge(value[k]);
+      }
+    }
+    return value;
+  }
+
+  // نستنى الكود الأصلي يخلّص، وبعدين نمسح من التخزين ونحدّث
+  setTimeout(function () {
+    for (let i = 0; i < localStorage.length; i++) {
+      const key = localStorage.key(i);
+      try {
+        const data = JSON.parse(localStorage.getItem(key));
+        localStorage.setItem(key, JSON.stringify(purge(data)));
+      } catch (_) {}
+    }
+    location.reload();
+  }, 300);
+}, true);
+  </script>
 </body>
 </html>
