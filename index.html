@@ -71,6 +71,8 @@ select{width:100%;padding:9px;font:inherit;border:1px solid #d8c49a;border-radiu
 <button id="saveNoteBtn" style="display:none">حفظ الملاحظة</button>
 <button id="delNoteBtn" style="color:#b00020">حذف الملاحظة</button>
 <button id="voiceBtn">ملاحظة صوتية</button>
+<button id="drawBtn" style="display:none">رسم</button>
+<button id="bubbleBookmarkBtn" style="display:none">علامة</button>
 <button id="closeBubble">إغلاق</button>
 </div>
 </div>
@@ -101,14 +103,6 @@ const pick=$('surahPick'), mode=$('husaryMode'), audio=$('reciterAudio'), bar=$(
 let segAudio=new Audio(), stopSeg=true;
 const surah=()=>+pick.value||1;
 const pageNo=()=>($('pageNum').textContent.match(/\d+/)||[1])[0];
-
-// لو أي ملف تاني رجّع رسم أو علامة، نشيلهم
-setInterval(()=>{
-  document.querySelectorAll('#bubble button').forEach(b=>{
-    const t=b.textContent.trim();
-    if(t==='رسم'||t==='علامة') b.remove();
-  });
-},500);
 
 // الصوت: مرتل ومجود من مصدر مباشر
 pick.innerHTML=Array.from({length:114},(_,i)=>'<option value="'+(i+1)+'">سورة '+(i+1)+'</option>').join('');
