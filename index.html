@@ -104,5 +104,75 @@ document.addEventListener('click', function (e) {
   }, 300);
 }, true);
   </script>
+  <script>
+// العلامة للصفحة فقط + حذف الملاحظة من الدوسة الطويلة
+(function () {
+  // 1) تغيير الاسم في كل الشاشة
+  function rename() {
+    document.querySelectorAll('button, h3, div, span').forEach(el => {
+      if (el.children.length === 0 && el.textContent.includes('بوكمارك'))
+        el.textContent = el.textContent.replaceAll('بوكمارك', 'علامة');
+      if (el.children.length === 0 && el.textContent.includes('المحفوظات والملاحظات'))
+        el.textContent = 'العلامات';
+    });
+    // إخفاء الملاحظات من القايمة الجانبية
+    document.querySelectorAll('#drawer button').forEach(b => {
+      if (b.textContent.trim() !== 'مسح') return;
+      let box = b;
+      while (box.parentElement && box.parentElement.id !== 'drawer')
+        box = box.parentElement;
+      if (box.id !== 'drawer') box.style.display = 'none';
+    });
+  }
+  rename();
+  new MutationObserver(rename).observe(document.body, { childList: true, subtree: true });
+
+  // 2) زرار حذف الملاحظة جوه زراير الدوسة الطويلة
+  const tools = document.querySelector('#bubble .tools');
+  if (tools && !document.getElementById('delNoteBtn')) {
+    const del = document.createElement('button');
+    del.id = 'delNoteBtn';
+    del.textContent = 'حذف الملاحظة';
+    del.style.color = '#b00020';
+    tools.appendChild(del);
+
+    del.onclick = function () {
+      const title = document.getElementById('bubbleTitle').textContent;
+      const m = title.match(/\d+:\d+:\d+/);
+      if (!m) return;
+      const loc = m[0];
+      function purge(v) {
+        if (Array.isArray(v))
+          return v.filter(i => !JSON.stringify(i).includes(loc)).map(purge);
+        if (v && typeof v === 'object')
+          for (const k in v) {
+            if (k === loc || v[k] === loc) delete v[k];
+            else v[k] = purge(v[k]);
+          }
+        return v;
+      }
+      for (let i = 0; i < localStorage.length; i++) {
+        const key = localStorage.key(i);
+        try {
+          const data = JSON.parse(localStorage.getItem(key));
+          localStorage.setItem(key, JSON.stringify(purge(data)));
+        } catch (_) {}
+      }
+      location.reload();
+    };
+  }
+
+  // 3) زرار العلامة يحفظ رقم الصفحة الحالية بس
+  const bm = document.getElementById('bookmarkBtn');
+  if (bm) bm.addEventListener('click', function (e) {
+    e.stopImmediatePropagation();
+    const num = document.getElementById('pageNum').textContent.match(/\d+/);
+    if (num) {
+      localStorage.setItem('mushafPageMark', num[0]);
+      alert('اتحفظت علامة على صفحة ' + num[0]);
+    }
+  }, true);
+})();
+  </script>
 </body>
 </html>
