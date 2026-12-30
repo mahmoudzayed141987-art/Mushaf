@@ -320,6 +320,80 @@ document.addEventListener('click', function (e) {
   setInterval(setSrc, 600);
 })();
       </script>
+  <script>
+(function(){
+const AYAH=[7,286,200,176,120,165,206,75,129,109,123,111,43,52,99,128,111,110,98,135,112,78,118,64,77,227,93,88,69,60,34,30,73,54,45,83,182,88,75,85,54,53,89,59,37,35,38,29,18,45,60,49,62,55,78,96,29,22,24,13,14,11,11,18,12,12,30,52,52,44,28,28,20,56,40,31,50,40,46,42,29,19,36,25,22,17,19,26,30,20,15,21,11,8,8,19,5,8,8,11,11,8,3,9,5,4,7,3,6,3,5,4,5,6];
+const pad=n=>String(n).padStart(3,'0');
+let surah=1, segAudio=new Audio(), stopSeg=false;
+const main=()=>document.querySelector('audio');
+const bar=document.createElement('div');
+bar.style.cssText='position:fixed;left:0;right:0;bottom:0;z-index:99999;background:rgba(20,20,20,.96);color:#fff;padding:10px;display:none;font-family:sans-serif;direction:rtl';
+bar.innerHTML=`
+<div style="display:flex;align-items:center;gap:8px">
+<img src="https://i1.sndcdn.com/avatars-000000000000-000000-t500x500.jpg" onerror="this.style.display='none'" style="width:44px;height:44px;border-radius:50%;object-fit:cover">
+<button id="hbPlay" style="font-size:20px;padding:6px 14px;border-radius:20px;border:0">⏸</button>
+<button id="hbDl" style="font-size:18px;padding:6px 12px;border-radius:20px;border:0">⬇ تحميل</button>
+<span id="hbTime" style="font-size:13px">0:00</span>
+<input id="hbSeek" type="range" min="0" max="100" value="0" style="flex:1">
+</div>
+<div style="display:flex;gap:6px;flex-wrap:wrap;margin-top:8px;font-size:13px;align-items:center">
+<span>من آية</span><input id="hbFrom" type="number" value="1" min="1" style="width:55px">
+<span>إلى آية</span><input id="hbTo" type="number" value="7" min="1" style="width:55px">
+<span>تكرار الآية</span><input id="hbRepA" type="number" value="1" min="1" style="width:45px">
+<span>تكرار المقطع</span><input id="hbRepS" type="number" value="1" min="1" style="width:45px">
+<button id="hbSeg" style="padding:6px 12px;border-radius:16px;border:0">▶ تشغيل المقطع</button>
+<button id="hbStop" style="padding:6px 12px;border-radius:16px;border:0">⏹ إيقاف</button>
+</div>`;
+document.body.appendChild(bar);
+const $=id=>document.getElementById(id);
+function detect(){
+ const a=main(); if(!a) return;
+ const m=(a.src||'').match(/(\d{3})\.mp3/);
+ if(m){ surah=+m[1]; $('hbTo').max=AYAH[surah-1]; if(+$('hbTo').value>AYAH[surah-1]) $('hbTo').value=AYAH[surah-1]; }
+ // تبديل مرتل الحصري لنسخة الإذاعة قصر المنفصل
+ if(/husr|husary|hosary/i.test(a.src) && !/mujawwad|mjwad/i.test(a.src) && !a.src.includes('archive.org')){
+   const t=a.currentTime, was=!a.paused;
+   a.src='https://archive.org/download/Mahmoud.Khalil.AlHussaryRadio.Egypt.by.reda.mohammed/'+pad(surah)+'.mp3';
+   a.currentTime=t; if(was) a.play();
+ }
+}
+setInterval(detect,800);
+document.addEventListener('play',e=>{ if(e.target.tagName==='AUDIO'){ bar.style.display='block'; detect(); } },true);
+setInterval(()=>{
+ const a=segAudio.src&&!segAudio.paused?segAudio:main(); if(!a||!a.duration) return;
+ $('hbSeek').value=a.currentTime/a.duration*100;
+ $('hbTime').textContent=Math.floor(a.currentTime/60)+':'+pad(Math.floor(a.currentTime%60)).slice(1);
+ $('hbPlay').textContent=a.paused?'▶':'⏸';
+},500);
+$('hbSeek').oninput=e=>{ const a=main(); if(a&&a.duration) a.currentTime=e.target.value/100*a.duration; };
+$('hbPlay').onclick=()=>{ const a=segAudio.src&&!segAudio.ended?segAudio:main(); if(!a)return; a.paused?a.play():a.pause(); };
+const ayahUrl=(s,a)=>'https://everyayah.com/data/Husary_128kbps/'+pad(s)+pad(a)+'.mp3';
+async function playSeg(){
+ stopSeg=false; const a=main(); if(a)a.pause();
+ const from=Math.max(1,+$('hbFrom').value||1), to=Math.min(AYAH[surah-1],+$('hbTo').value||from);
+ const repA=Math.max(1,+$('hbRepA').value||1), repS=Math.max(1,+$('hbRepS').value||1);
+ bar.style.display='block';
+ for(let s=0;s<repS&&!stopSeg;s++)
+  for(let v=from;v<=to&&!stopSeg;v++)
+   for(let r=0;r<repA&&!stopSeg;r++){
+     await new Promise(res=>{ segAudio.src=ayahUrl(surah,v); segAudio.onended=res; segAudio.onerror=res; segAudio.play().catch(res); });
+   }
+}
+$('hbSeg').onclick=playSeg;
+$('hbStop').onclick=()=>{ stopSeg=true; segAudio.pause(); segAudio.src=''; };
+$('hbDl').onclick=async()=>{
+ const from=Math.max(1,+$('hbFrom').value||1), to=Math.min(AYAH[surah-1],+$('hbTo').value||from);
+ $('hbDl').textContent='⏳ بيجهز...';
+ try{
+   const parts=[];
+   for(let v=from;v<=to;v++){ const r=await fetch(ayahUrl(surah,v)); parts.push(await r.blob()); }
+   const url=URL.createObjectURL(new Blob(parts,{type:'audio/mpeg'}));
+   const a=document.createElement('a'); a.href=url; a.download='husary-'+pad(surah)+'-'+from+'-'+to+'.mp3'; a.click();
+ }catch(e){ window.open(ayahUrl(surah,from),'_blank'); }
+ $('hbDl').textContent='⬇ تحميل';
+};
+})();
+  </script>
   
 </body>
 </html>
