@@ -20,8 +20,10 @@
   .surah { justify-content:center; font-weight:700; font-size:22px; border:1px solid #c9a959; border-radius:12px; margin:6px 0; background:#fff6dd; }
   .basmala { justify-content:center; font-size:24px; }
   #drawer { position:fixed; top:0; right:0; height:100dvh; width:min(82vw,320px); background:#fffaf0; z-index:30;
-    transform:translateX(105%); transition:transform .28s; box-shadow:-4px 0 18px rgba(0,0,0,.18); padding:16px; }
+    transform:translateX(105%); transition:transform .28s; box-shadow:-4px 0 18px rgba(0,0,0,.18); padding:16px; overflow:auto; }
   #drawer.open { transform:translateX(0); }
+  .noteItem { border:1px solid #e3d5b8; border-radius:12px; padding:10px; margin-bottom:8px; background:#fff; cursor:pointer; }
+  .noteItem small { color:#8a7550; }
   #overlay { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:20; opacity:0; pointer-events:none; transition:opacity .28s; }
   #overlay.open { opacity:1; pointer-events:auto; }
   #bubble { position:fixed; left:50%; bottom:84px; transform:translateX(-50%) translateY(16px); width:min(92vw,360px);
@@ -51,15 +53,17 @@
 <div id="overlay"></div>
 <aside id="drawer">
   <h3 style="margin-top:0">المحفوظات والملاحظات</h3>
-  <p>لسه فاضية، هنملّيها في مرحلة الحفظ.</p>
+  <div id="notesList"></div>
   <button id="closeDrawer">إغلاق</button>
 </aside>
 
 <div id="bubble">
   <strong id="bubbleTitle"></strong>
   <div class="tools">
-    <button>ملاحظة كتابية</button><button>ملاحظة صوتية</button>
-    <button>رسم</button><button>بوكمارك</button>
+    <button id="noteBtn">ملاحظة كتابية</button>
+    <button id="voiceBtn">ملاحظة صوتية</button>
+    <button id="drawBtn">رسم</button>
+    <button id="bubbleBookmarkBtn">بوكمارك</button>
     <button id="closeBubble">إغلاق</button>
   </div>
 </div>
@@ -72,10 +76,12 @@ const SOURCES = [
 const FONT = 'https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p';
 let page = 3, selected = null, pressTimer = null, longPressed = false;
 let startX = null, startY = null, swiped = false;
+const cache = new Map(), fontsReady = new Set();
 const $ = id => document.getElementById(id);
 const pad = n => String(n).padStart(3, '0');
 
 async function fetchPage(n) {
+  if (cache.has(n)) return cache.get(n);
   let lastError;
   for (const base of SOURCES) {
     try {
@@ -84,23 +90,42 @@ async function fetchPage(n) {
       const res = await fetch(base + pad(n) + '.json', { signal: ctrl.signal });
       clearTimeout(timer);
       if (!res.ok) throw new Error(res.status);
-      return await res.json();
+      const data = await res.json();
+      cache.set(n, data);
+      return data;
     } catch (e) { lastError = e; }
   }
   throw lastError;
 }
 
+function ensureFont(n) {
+  if (!fontsReady.has(n)) {
+    const style = document.createElement('style');
+    style.textContent = "@font-face{font-family:'p" + n + "';src:url('" + FONT + n + ".woff2') format('woff2');font-display:block}";
+    document.head.appendChild(style);
+    fontsReady.add(n);
+  }
+  return Promise.race([
+    document.fonts.load("40px 'p" + n + "'").catch(() => {}),
+    new Promise(r => setTimeout(r, 2000))
+  ]);
+}
+
+function preload(n) {
+  if (n < 1 || n > 604) return;
+  fetchPage(n).catch(() => {});
+  ensureFont(n);
+}
+
 async function loadPage(n) {
   page = Math.min(604, Math.max(1, n));
-  $('pageNum').textContent = 'صفحة ' + page + ' • v3';
-  $('page').innerHTML = '<div id="status">جاري تحميل بيانات الصفحة...</div>';
+  $('pageNum').textContent = 'صفحة ' + page;
   closeBubble();
+  const myPage = page;
   try {
-    const data = await fetchPage(page);
-    const style = document.createElement('style');
-    style.textContent = "@font-face{font-family:'p" + page + "';src:url('" + FONT + page + ".woff2') format('woff2');font-display:swap}";
-    document.head.appendChild(style);
-    $('page').innerHTML = '';
+    const [data] = await Promise.all([fetchPage(page), ensureFont(page)]);
+    if (myPage !== page) return;
+    const frag = document.createDocumentFragment();
     for (const line of data.lines) {
       const div = document.createElement('div');
       div.className = 'line';
@@ -122,11 +147,16 @@ async function loadPage(n) {
           div.appendChild(s);
         }
       }
-      $('page').appendChild(div);
+      frag.appendChild(div);
     }
+    $('page').style.visibility = 'hidden';
+    $('page').replaceChildren(frag);
     fitLines();
-    document.fonts.ready.then(fitLines);
+    $('page').style.visibility = 'visible';
+    preload(page + 1);
+    preload(page - 1);
   } catch (e) {
+    $('page').style.visibility = 'visible';
     $('page').innerHTML = '<div id="status">مش قادر أوصل لبيانات الصفحة، اتأكد من النت واعمل تحديث.</div>';
   }
 }
@@ -161,42 +191,31 @@ function openBubble(el) {
 }
 function closeBubble() { $('bubble').classList.remove('open'); }
 
-$('page').addEventListener('pointerdown', e => {
-  startX = e.clientX; startY = e.clientY; swiped = false;
-  const el = e.target.closest('.word');
-  if (!el) return;
-  longPressed = false;
-  pressTimer = setTimeout(() => { longPressed = true; selectWord(el); openBubble(el); }, 550);
-});
-$('page').addEventListener('pointerup', e => {
-  clearTimeout(pressTimer);
-  if (startX === null) return;
-  const dx = e.clientX - startX, dy = e.clientY - startY;
-  startX = null;
-  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
-    swiped = true;
-    loadPage(page + (dx > 0 ? 1 : -1));
-  }
-});
-['pointercancel','pointerleave'].forEach(ev =>
-  $('page').addEventListener(ev, () => { clearTimeout(pressTimer); startX = null; }));
-$('page').addEventListener('click', e => {
-  if (swiped) return;
-  const el = e.target.closest('.word');
-  if (el && !longPressed) { selectWord(el); closeBubble(); }
-});
-$('page').addEventListener('contextmenu', e => e.preventDefault());
-
-$('menuBtn').onclick = () => { $('drawer').classList.add('open'); $('overlay').classList.add('open'); };
-$('closeDrawer').onclick = $('overlay').onclick = () => {
-  $('drawer').classList.remove('open'); $('overlay').classList.remove('open');
-};
-$('closeBubble').onclick = closeBubble;
-$('bookmarkBtn').onclick = () => alert(selected ? 'بوكمارك على: ' + selected.dataset.location : 'دوس على كلمة الأول');
-$('surahBtn').onclick = () => alert('فهرس السور في المرحلة الجاية');
-$('rubBtn').onclick = () => alert('فهرس الأرباع في المرحلة الجاية');
-
-loadPage(page);
-</script>
-</body>
-</html>
+function getNotes() {
+  try { return JSON.parse(localStorage.getItem('mushafNotes') || '[]'); }
+  catch (e) { return []; }
+}
+function saveNote(type, text) {
+  if (!selected) return;
+  const notes = getNotes();
+  notes.unshift({
+    type, text, page,
+    location: selected.dataset.location,
+    word: selected.dataset.text,
+    time: Date.now()
+  });
+  localStorage.setItem('mushafNotes', JSON.stringify(notes));
+  renderNotes();
+}
+function renderNotes() {
+  const notes = getNotes();
+  $('notesList').innerHTML = notes.length ? '' : '<p>لسه فاضية، دوس ضغطة طويلة على كلمة واكتب ملاحظة.</p>';
+  for (const note of notes) {
+    const div = document.createElement('div');
+    div.className = 'noteItem';
+    div.innerHTML = '<strong></strong><br><span></span><br><small></small>';
+    div.querySelector('strong').textContent = note.word;
+    div.querySelector('span').textContent = note.type === 'bookmark' ? 'بوكمارك' : note.text;
+    div.querySelector('small').textContent = 'صفحة ' + note.page + ' • ' + note.location;
+    div.onclick = () => { closeDrawerFn(); loadPage(note.page); };
+   
