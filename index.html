@@ -257,5 +257,34 @@ document.addEventListener('click', function (e) {
   setInterval(paint, 400);
 })();
         </script>
+  <script>
+// رقم الصفحة لوحده + إصلاح صوت الحصري
+(function () {
+  function fix() {
+    const num = document.getElementById('pageNum');
+    if (num) {
+      const d = (num.textContent.match(/\d+/) || [])[0];
+      if (d && num.textContent !== d) num.textContent = d;
+    }
+    document.querySelectorAll('#marksList button').forEach(b => {
+      const d = (b.textContent.match(/\d+/) || [])[0];
+      if (d && b.textContent !== d) b.textContent = d;
+    });
+    const pick = document.getElementById('surahPick');
+    const audio = document.getElementById('reciterAudio');
+    if (pick && audio && pick.value &&
+        !audio.src.includes('mp3quran.net')) {
+      const n = String(pick.value).padStart(3, '0');
+      audio.src = 'https://server13.mp3quran.net/husr/' + n + '.mp3';
+    }
+  }
+  document.addEventListener('change', function (e) {
+    if (e.target.id !== 'surahPick') return;
+    setTimeout(fix, 50);
+  });
+  fix();
+  setInterval(fix, 400);
+})();
+  </script>
 </body>
 </html>
