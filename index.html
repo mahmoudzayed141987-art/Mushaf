@@ -67,6 +67,7 @@ select{width:100%;padding:9px;font:inherit;border:1px solid #d8c49a;border-radiu
 <div class="tools">
 <button id="noteBtn">ملاحظة كتابية</button>
 <button id="saveNoteBtn" style="display:none">حفظ الملاحظة</button>
+<button id="delNoteBtn" style="color:#b00020">حذف الملاحظة</button>
 <button id="voiceBtn">ملاحظة صوتية</button>
 <button id="drawBtn">رسم</button>
 <button id="bubbleBookmarkBtn">علامة</button>
@@ -101,15 +102,20 @@ let segAudio=new Audio(), stopSeg=true;
 const surah=()=>+pick.value||1;
 const pageNo=()=>($('pageNum').textContent.match(/\d+/)||[1])[0];
 
-// السور موجودة على طول، والأسماء تيجي بعدين
 pick.innerHTML=Array.from({length:114},(_,i)=>'<option value="'+(i+1)+'">سورة '+(i+1)+'</option>').join('');
 function setSrc(){
   const n=pad(surah());
   audio.src = mode.value==='r1'
     ? 'https://archive.org/download/Mahmoud.Khalil.AlHussaryRadio.Egypt.by.reda.mohammed/'+n+'.mp3'
     : 'https://cdn.mp3quran.net/audio/mahmoud-husary/r2/'+n+'.mp3';
+  audio.load();
   if($('hbTo')&&+$('hbTo').value>AYAH[surah()-1]) $('hbTo').value=AYAH[surah()-1];
 }
+audio.addEventListener('error',()=>{
+  if(mode.value!=='r1')return;
+  const fallback='https://cdn.mp3quran.net/audio/mahmoud-husary/r1/'+pad(surah())+'.mp3';
+  if(audio.src!==fallback){audio.src=fallback;audio.load();}
+},true);
 setSrc();
 fetch('https://api.alquran.cloud/v1/surah').then(r=>r.json()).then(j=>{
   const v=pick.value;
@@ -174,7 +180,6 @@ $('hbDl').onclick=async()=>{
   $('hbDl').textContent='⬇ تحميل';
 };
 
-// علامات الصفحات + شيل الـ v من جنب رقم الصفحة
 const KEY='mushafPageMarks';
 let marks=JSON.parse(localStorage.getItem(KEY)||'[]');
 const bm=$('bookmarkBtn'), num=$('pageNum'), drawer=$('drawer');
@@ -182,107 +187,4 @@ const current=()=>+(num.textContent.match(/\d+/)||[0])[0];
 function paint(){
   const on=marks.includes(current());
   bm.style.background=on?'#ffe08a':''; bm.style.borderRadius='10px';
-  const path=bm.querySelector('path'); if(path)path.setAttribute('fill',on?'#c9a959':'none');
-  const clean=num.textContent.replace(/v\s*\d+/gi,'').trim();
-  const d=(clean.match(/\d+/)||[])[0];
-  if(d&&num.textContent!==d)num.textContent=d;
-}
-function renderList(){
-  const list=$('marksList');
-  list.innerHTML=marks.length?'':'<p>لسه مفيش صفحات معلّمة.</p>';
-  marks.forEach(p=>{
-    const b=document.createElement('button');
-    b.textContent=p; b.style.cssText='display:block;width:100%;text-align:right;margin:6px 0';
-    b.onclick=()=>{if(typeof loadPage==='function')loadPage(p);drawer.classList.remove('open');$('overlay').classList.remove('open');};
-    list.appendChild(b);
-  });
-}
-document.addEventListener('click',e=>{
-  if(!e.target.closest('#bookmarkBtn'))return;
-  e.stopPropagation();e.preventDefault();
-  const p=current(); if(!p)return;
-  marks=marks.includes(p)?marks.filter(x=>x!==p):[...marks,p].sort((a,b)=>a-b);
-  localStorage.setItem(KEY,JSON.stringify(marks)); paint(); renderList();
-},true);
-paint(); renderList(); setInterval(paint,300);
-
-// الملاحظة الكتابية
-document.addEventListener('click',e=>{
-  if(e.target.id==='noteBtn'){
-    const t=$('noteText');
-    t.style.display='block';
-    t.value=localStorage.getItem('mushafNote-'+pageNo())||'';
-    $('saveNoteBtn').style.display='';
-    t.focus();
-  }
-  if(e.target.id==='saveNoteBtn'){
-    localStorage.setItem('mushafNote-'+pageNo(),$('noteText').value);
-    alert('اتحفظت الملاحظة');
-  }
-},true);
-
-// الرسم اليدوي
-const wrap=document.createElement('div');
-wrap.style.cssText='position:fixed;inset:0;z-index:100000;display:none;background:rgba(255,250,240,.25)';
-wrap.innerHTML='<canvas id="drawCv" style="position:absolute;inset:0;touch-action:none"></canvas>'
-+'<div style="position:absolute;top:12px;left:0;right:0;display:flex;gap:8px;justify-content:center">'
-+'<button id="drawSave" style="background:#0f5132;color:#fff;border:0;padding:10px 18px;border-radius:20px">حفظ الرسم</button>'
-+'<button id="drawClear" style="background:#fff;border:0;padding:10px 18px;border-radius:20px">مسح</button>'
-+'<button id="drawClose" style="background:#fff;border:0;padding:10px 18px;border-radius:20px">إغلاق</button></div>';
-document.body.appendChild(wrap);
-const cv=wrap.querySelector('#drawCv'), ctx=cv.getContext('2d');
-let drawing=false,last=null;
-function openDraw(){
-  wrap.style.display='block';
-  cv.width=innerWidth; cv.height=innerHeight;
-  ctx.lineWidth=3; ctx.lineCap='round'; ctx.strokeStyle='#b00020';
-  const saved=localStorage.getItem('mushafDraw-'+pageNo());
-  if(saved){const img=new Image();img.onload=()=>ctx.drawImage(img,0,0);img.src=saved;}
-}
-cv.addEventListener('pointerdown',e=>{drawing=true;last=[e.clientX,e.clientY];});
-cv.addEventListener('pointermove',e=>{
-  if(!drawing)return;
-  ctx.beginPath();ctx.moveTo(last[0],last[1]);ctx.lineTo(e.clientX,e.clientY);ctx.stroke();
-  last=[e.clientX,e.clientY];
-});
-addEventListener('pointerup',()=>drawing=false);
-wrap.querySelector('#drawSave').onclick=()=>{
-  try{localStorage.setItem('mushafDraw-'+pageNo(),cv.toDataURL());alert('اتحفظ الرسم على الصفحة دي');}
-  catch(e){alert('مساحة الحفظ مليانة');}
-  wrap.style.display='none';
-};
-wrap.querySelector('#drawClear').onclick=()=>ctx.clearRect(0,0,cv.width,cv.height);
-wrap.querySelector('#drawClose').onclick=()=>wrap.style.display='none';
-document.addEventListener('click',e=>{
-  if(e.target.id==='drawBtn'){e.stopPropagation();e.preventDefault();openDraw();}
-},true);
-
-// الملاحظة الصوتية بعد الدوسة الطويلة
-let rec=null,chunks=[];
-document.addEventListener('click',async e=>{
-  if(e.target.id!=='voiceBtn')return;
-  e.stopPropagation();e.preventDefault();
-  const btn=e.target;
-  if(rec&&rec.state==='recording'){rec.stop();return;}
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    rec=new MediaRecorder(stream);chunks=[];
-    rec.ondataavailable=ev=>chunks.push(ev.data);
-    rec.onstop=()=>{
-      stream.getTracks().forEach(t=>t.stop());
-      btn.textContent='ملاحظة صوتية';
-      const blob=new Blob(chunks,{type:rec.mimeType});
-      const r=new FileReader();
-      r.onload=()=>{
-        try{localStorage.setItem('mushafVoice-'+pageNo(),r.result);alert('اتحفظت الملاحظة الصوتية');}
-        catch(err){alert('الملاحظة كبيرة على الحفظ');}
-      };
-      r.readAsDataURL(blob);
-    };
-    rec.start();btn.textContent='⏹ وقّف التسجيل';
-  }catch(err){alert('اسمح بالميكروفون الأول');}
-},true);
-})();
-</script>
-</body>
-</html>
+  const path=bm.querySelector('path'); if(path)path.setAttribute
