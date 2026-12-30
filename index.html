@@ -174,5 +174,88 @@ document.addEventListener('click', function (e) {
   }, true);
 })();
   </script>
+  <script>
+// علامات متعددة + قايمة الصفحات والقارئ
+(function () {
+  const KEY = 'mushafPageMarks';
+  let marks = JSON.parse(localStorage.getItem(KEY) || '[]');
+  const old = localStorage.getItem('mushafPageMark');
+  if (old && !marks.includes(+old)) marks.push(+old);
+
+  const bm = document.getElementById('bookmarkBtn');
+  const num = document.getElementById('pageNum');
+  const drawer = document.getElementById('drawer');
+  if (!bm || !num || !drawer) return;
+
+  const current = () => +(num.textContent.match(/\d+/) || [0])[0];
+  const save = () => localStorage.setItem(KEY, JSON.stringify(marks.sort((a,b)=>a-b)));
+
+  // دوسة العلامة: تلوين وحفظ، ودوسة تانية: حذف
+  document.addEventListener('click', function (e) {
+    if (!e.target.closest('#bookmarkBtn')) return;
+    e.stopPropagation(); e.preventDefault();
+    const p = current(); if (!p) return;
+    marks = marks.includes(p) ? marks.filter(x => x !== p) : [...marks, p];
+    save(); paint(); renderList();
+  }, true);
+
+  function paint() {
+    const on = marks.includes(current());
+    bm.style.background = on ? '#ffe08a' : '';
+    bm.style.borderRadius = '10px';
+    const path = bm.querySelector('path');
+    if (path) path.setAttribute('fill', on ? '#c9a959' : 'none');
+  }
+
+  // بناء القايمة الجانبية من جديد
+  [...drawer.children].forEach(c => {
+    if (c.id !== 'closeDrawer') c.style.display = 'none';
+  });
+  const panel = document.createElement('div');
+  panel.innerHTML =
+    '<h3 style="margin:0 0 8px">الصفحات</h3>' +
+    '<div id="marksList"></div>' +
+    '<h3 style="margin:22px 0 8px">القارئ</h3>' +
+    '<p style="margin:0 0 8px">محمود خليل الحصري، نسخة إذاعة القرآن الكريم</p>' +
+    '<select id="surahPick" style="width:100%;padding:9px;font:inherit;border:1px solid #d8c49a;border-radius:10px;background:#fff"></select>' +
+    '<audio id="reciterAudio" controls style="width:100%;margin-top:10px"></audio>';
+  drawer.prepend(panel);
+
+  function renderList() {
+    const list = document.getElementById('marksList');
+    list.innerHTML = marks.length ? '' : '<p>لسه مفيش صفحات معلّمة.</p>';
+    marks.forEach(p => {
+      const b = document.createElement('button');
+      b.textContent = 'صفحة ' + p;
+      b.style.cssText = 'display:block;width:100%;text-align:right;margin:6px 0';
+      b.onclick = () => {
+        if (typeof loadPage === 'function') loadPage(p);
+        drawer.classList.remove('open');
+        document.getElementById('overlay')?.classList.remove('open');
+      };
+      list.appendChild(b);
+    });
+  }
+
+  // مكتبة الحصري الصوتية، سورة سورة
+  const pick = document.getElementById('surahPick');
+  const audio = document.getElementById('reciterAudio');
+  fetch('https://api.alquran.cloud/v1/surah')
+    .then(r => r.json())
+    .then(j => {
+      pick.innerHTML = j.data.map(s =>
+        '<option value="' + s.number + '">' + s.number + '. ' + s.name + '</option>').join('');
+      setAudio();
+    })
+    .catch(() => { pick.innerHTML = '<option value="1">1. الفاتحة</option>'; setAudio(); });
+  function setAudio() {
+    audio.src = 'https://cdn.islamic.network/quran/audio-surah/128/ar.husary/' + pick.value + '.mp3';
+  }
+  pick.onchange = setAudio;
+
+  save(); paint(); renderList();
+  setInterval(paint, 400);
+})();
+        </script>
 </body>
 </html>
