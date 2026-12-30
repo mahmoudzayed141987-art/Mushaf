@@ -9,25 +9,24 @@
   body { margin:0; font-family: system-ui, sans-serif; background:#f7f1e3; color:#2b2118; }
   header, footer { display:flex; align-items:center; gap:8px; padding:10px 12px; background:#fffaf0; }
   header { border-bottom:1px solid #e3d5b8; }
-  footer { border-top:1px solid #e3d5b8; justify-content:space-between; }
+  footer { border-top:1px solid #e3d5b8; justify-content:center; }
   button { font:inherit; background:none; border:1px solid #d8c49a; border-radius:10px; padding:7px 12px; color:inherit; cursor:pointer; }
-  button:active { background:#efe3c8; }
   .icon { border:none; padding:6px; display:flex; }
-  #pageNum { font-weight:700; min-width:70px; text-align:center; }
-  main { padding:14px 10px; min-height:calc(100dvh - 112px); }
+  #pageNum { font-weight:700; }
+  main { padding:14px 10px; min-height:calc(100dvh - 112px); touch-action:pan-y; }
   .line { display:flex; justify-content:space-between; align-items:center; white-space:nowrap; line-height:1.9; }
-  .word { cursor:pointer; border-radius:6px; padding:0 1px; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
+  .word { cursor:pointer; border-radius:6px; padding:0 1px; user-select:none; -webkit-user-select:none; }
   .word.selected { background:#ffe08a; }
-  .surah { justify-content:center; font-weight:700; font-size:22px; border:1px solid #c9a959; border-radius:12px; margin:6px 0; padding:2px; background:#fff6dd; }
+  .surah { justify-content:center; font-weight:700; font-size:22px; border:1px solid #c9a959; border-radius:12px; margin:6px 0; background:#fff6dd; }
   .basmala { justify-content:center; font-size:24px; }
   #drawer { position:fixed; top:0; right:0; height:100dvh; width:min(82vw,320px); background:#fffaf0; z-index:30;
-    transform:translateX(105%); transition:transform .28s ease; box-shadow:-4px 0 18px rgba(0,0,0,.18); padding:16px; }
+    transform:translateX(105%); transition:transform .28s; box-shadow:-4px 0 18px rgba(0,0,0,.18); padding:16px; }
   #drawer.open { transform:translateX(0); }
   #overlay { position:fixed; inset:0; background:rgba(0,0,0,.35); z-index:20; opacity:0; pointer-events:none; transition:opacity .28s; }
   #overlay.open { opacity:1; pointer-events:auto; }
   #bubble { position:fixed; left:50%; bottom:84px; transform:translateX(-50%) translateY(16px); width:min(92vw,360px);
-    background:#fff; border:1px solid #d8c49a; border-radius:16px; padding:14px; z-index:40; box-shadow:0 10px 30px rgba(0,0,0,.22);
-    opacity:0; pointer-events:none; transition:.22s; }
+    background:#fff; border:1px solid #d8c49a; border-radius:16px; padding:14px; z-index:40;
+    box-shadow:0 10px 30px rgba(0,0,0,.22); opacity:0; pointer-events:none; transition:.22s; }
   #bubble.open { opacity:1; pointer-events:auto; transform:translateX(-50%) translateY(0); }
   #bubble .tools { display:flex; gap:6px; flex-wrap:wrap; margin-top:10px; }
   #status { text-align:center; padding:30px 10px; }
@@ -37,26 +36,17 @@
 
 <header>
   <button class="icon" id="menuBtn" aria-label="المحفوظات والملاحظات">
-    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round">
-      <path d="M4 6h16M4 12h16M4 18h16"/>
-    </svg>
+    <svg width="26" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 6h16M4 12h16M4 18h16"/></svg>
   </button>
   <button class="icon" id="bookmarkBtn" aria-label="بوكمارك">
-    <svg width="24" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round">
-      <path d="M6 3h12v18l-6-4.2L6 21z"/>
-    </svg>
+    <svg width="24" height="26" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"><path d="M6 3h12v18l-6-4.2L6 21z"/></svg>
   </button>
   <button id="surahBtn">السور</button>
   <button id="rubBtn">الأرباع</button>
 </header>
 
-<main id="page"><div id="status">جاري تحميل الصفحة...</div></main>
-
-<footer>
-  <button id="prevBtn">› السابق</button>
-  <div id="pageNum"></div>
-  <button id="nextBtn">التالي ‹</button>
-</footer>
+<main id="page"><div id="status">جاري تحميل بيانات الصفحة...</div></main>
+<footer><div id="pageNum"></div></footer>
 
 <div id="overlay"></div>
 <aside id="drawer">
@@ -68,10 +58,8 @@
 <div id="bubble">
   <strong id="bubbleTitle"></strong>
   <div class="tools">
-    <button>ملاحظة كتابية</button>
-    <button>ملاحظة صوتية</button>
-    <button>رسم</button>
-    <button>بوكمارك</button>
+    <button>ملاحظة كتابية</button><button>ملاحظة صوتية</button>
+    <button>رسم</button><button>بوكمارك</button>
     <button id="closeBubble">إغلاق</button>
   </div>
 </div>
@@ -83,4 +71,132 @@ const SOURCES = [
 ];
 const FONT = 'https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p';
 let page = 3, selected = null, pressTimer = null, longPressed = false;
+let startX = null, startY = null, swiped = false;
 const $ = id => document.getElementById(id);
+const pad = n => String(n).padStart(3, '0');
+
+async function fetchPage(n) {
+  let lastError;
+  for (const base of SOURCES) {
+    try {
+      const ctrl = new AbortController();
+      const timer = setTimeout(() => ctrl.abort(), 8000);
+      const res = await fetch(base + pad(n) + '.json', { signal: ctrl.signal });
+      clearTimeout(timer);
+      if (!res.ok) throw new Error(res.status);
+      return await res.json();
+    } catch (e) { lastError = e; }
+  }
+  throw lastError;
+}
+
+async function loadPage(n) {
+  page = Math.min(604, Math.max(1, n));
+  $('pageNum').textContent = 'صفحة ' + page + ' • v3';
+  $('page').innerHTML = '<div id="status">جاري تحميل بيانات الصفحة...</div>';
+  closeBubble();
+  try {
+    const data = await fetchPage(page);
+    const style = document.createElement('style');
+    style.textContent = "@font-face{font-family:'p" + page + "';src:url('" + FONT + page + ".woff2') format('woff2');font-display:swap}";
+    document.head.appendChild(style);
+    $('page').innerHTML = '';
+    for (const line of data.lines) {
+      const div = document.createElement('div');
+      div.className = 'line';
+      if (String(line.type).includes('surah')) {
+        div.classList.add('surah');
+        div.textContent = 'سورة ' + (line.text || '');
+      } else if (String(line.type).includes('basmala')) {
+        div.classList.add('basmala');
+        div.textContent = line.text || 'بِسْمِ ٱللَّهِ ٱلرَّحْمَٰنِ ٱلرَّحِيمِ';
+      } else {
+        div.classList.add('ayah');
+        div.style.fontFamily = "'p" + page + "'";
+        for (const w of (line.words || [])) {
+          const s = document.createElement('span');
+          s.className = 'word';
+          s.textContent = w.qpcV2 || '';
+          s.dataset.location = w.location || '';
+          s.dataset.text = w.text || w.word || w.location || '';
+          div.appendChild(s);
+        }
+      }
+      $('page').appendChild(div);
+    }
+    fitLines();
+    document.fonts.ready.then(fitLines);
+  } catch (e) {
+    $('page').innerHTML = '<div id="status">مش قادر أوصل لبيانات الصفحة، اتأكد من النت واعمل تحديث.</div>';
+  }
+}
+
+function fitLines() {
+  const lines = [...document.querySelectorAll('.line.ayah')];
+  if (!lines.length) return;
+  let size = 40;
+  lines.forEach(l => l.style.fontSize = size + 'px');
+  const avail = $('page').clientWidth - 20;
+  let widest = 0;
+  for (const l of lines) {
+    let w = 0;
+    [...l.children].forEach(c => w += c.offsetWidth);
+    widest = Math.max(widest, w);
+  }
+  if (widest > 0) {
+    size = Math.floor(size * avail / widest);
+    lines.forEach(l => l.style.fontSize = size + 'px');
+  }
+}
+addEventListener('resize', fitLines);
+
+function selectWord(el) {
+  if (selected) selected.classList.remove('selected');
+  selected = el;
+  if (el) el.classList.add('selected');
+}
+function openBubble(el) {
+  $('bubbleTitle').textContent = el.dataset.text + '  (' + el.dataset.location + ')';
+  $('bubble').classList.add('open');
+}
+function closeBubble() { $('bubble').classList.remove('open'); }
+
+$('page').addEventListener('pointerdown', e => {
+  startX = e.clientX; startY = e.clientY; swiped = false;
+  const el = e.target.closest('.word');
+  if (!el) return;
+  longPressed = false;
+  pressTimer = setTimeout(() => { longPressed = true; selectWord(el); openBubble(el); }, 550);
+});
+$('page').addEventListener('pointerup', e => {
+  clearTimeout(pressTimer);
+  if (startX === null) return;
+  const dx = e.clientX - startX, dy = e.clientY - startY;
+  startX = null;
+  if (Math.abs(dx) > 60 && Math.abs(dx) > Math.abs(dy) * 1.5) {
+    swiped = true;
+    loadPage(page + (dx > 0 ? 1 : -1));
+  }
+});
+['pointercancel','pointerleave'].forEach(ev =>
+  $('page').addEventListener(ev, () => { clearTimeout(pressTimer); startX = null; }));
+$('page').addEventListener('click', e => {
+  if (swiped) return;
+  const el = e.target.closest('.word');
+  if (el && !longPressed) { selectWord(el); closeBubble(); }
+});
+$('page').addEventListener('contextmenu', e => e.preventDefault());
+
+$('menuBtn').onclick = () => { $('drawer').classList.add('open'); $('overlay').classList.add('open'); };
+$('closeDrawer').onclick = $('overlay').onclick = () => {
+  $('drawer').classList.remove('open'); $('overlay').classList.remove('open');
+};
+$('closeBubble').onclick = closeBubble;
+$('bookmarkBtn').onclick = () => alert(selected ? 'بوكمارك على: ' + selected.dataset.location : 'دوس على كلمة الأول');
+$('surahBtn').onclick = () => alert('فهرس السور في المرحلة الجاية');
+$('rubBtn').onclick = () => alert('فهرس الأرباع في المرحلة الجاية');
+
+loadPage(page);
+</script>
+</body>
+</html>
