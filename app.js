@@ -6,8 +6,17 @@ var FONT='https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p';
 var page=3,selected=null,pressTimer=null,longPressed=false;
 var startX=null,startY=null,swiped=false;
 var cache={},fontsDone={};
+var recorder=null,recordChunks=[],recording=false;
 function $(id){return document.getElementById(id);}
 function pad(n){return String(n).padStart(3,'0');}
+
+var pinStyle=document.createElement('style');
+pinStyle.textContent='.word{position:relative}.word.has-note::after{content:"📌";position:absolute;top:-14px;right:-6px;font-size:13px;font-family:system-ui,sans-serif;z-index:5}#notesView{margin-top:10px}#notesView .nv{border:1px solid #e3d5b8;border-radius:10px;padding:8px;margin-bottom:6px;background:#fffaf0}#notesView audio{width:100%}';
+document.head.appendChild(pinStyle);
+
+var notesView=document.createElement('div');
+notesView.id='notesView';
+$('bubble').appendChild(notesView);
 
 function fetchPage(n){
   if(cache[n])return Promise.resolve(cache[n]);
@@ -44,7 +53,7 @@ function preload(n){
 
 function loadPage(n){
   page=Math.min(604,Math.max(1,n));
-  $('pageNum').textContent='صفحة '+page+' • v7';
+  $('pageNum').textContent='صفحة '+page+' • v8';
   closeBubble();
   var myPage=page;
   Promise.all([fetchPage(page),ensureFont(page)]).then(function(res){
@@ -79,6 +88,7 @@ function loadPage(n){
     $('page').innerHTML='';
     $('page').appendChild(frag);
     fitLines();
+    markNotes();
     $('page').style.visibility='visible';
     preload(page+1);
     preload(page-1);
@@ -117,6 +127,7 @@ function openBubble(el){
   $('noteText').value='';
   $('saveNoteBtn').style.display='none';
   $('noteBtn').style.display='';
+  showNotesFor(el.dataset.location);
   $('bubble').classList.add('open');
 }
 function closeBubble(){$('bubble').classList.remove('open');}
@@ -129,8 +140,41 @@ function saveNote(type,text){
   if(!selected)return;
   var notes=getNotes();
   notes.unshift({type:type,text:text,page:page,location:selected.dataset.location,word:selected.dataset.text});
-  localStorage.setItem('mushafNotes',JSON.stringify(notes));
+  try{
+    localStorage.setItem('mushafNotes',JSON.stringify(notes));
+  }catch(e){
+    alert('مساحة الحفظ خلصت، امسح ملاحظات صوتية قديمة');
+    return;
+  }
   renderNotes();
+  markNotes();
+  showNotesFor(selected.dataset.location);
+}
+function markNotes(){
+  var locs={};
+  getNotes().forEach(function(n){locs[n.location]=true;});
+  var words=document.querySelectorAll('.word');
+  for(var i=0;i<words.length;i++){
+    if(locs[words[i].dataset.location])words[i].classList.add('has-note');
+    else words[i].classList.remove('has-note');
+  }
+}
+function showNotesFor(location){
+  var mine=getNotes().filter(function(n){return n.location===location;});
+  notesView.innerHTML='';
+  mine.forEach(function(note){
+    var div=document.createElement('div');
+    div.className='nv';
+    if(note.type==='voice'){
+      var audio=document.createElement('audio');
+      audio.controls=true;
+      audio.src=note.text;
+      div.appendChild(audio);
+    }else{
+      div.textContent=note.type==='bookmark'?'🔖 بوكمارك':note.text;
+    }
+    notesView.appendChild(div);
+  });
 }
 function renderNotes(){
   var notes=getNotes();
@@ -140,7 +184,8 @@ function renderNotes(){
     var div=document.createElement('div');
     div.className='noteItem';
     var b=document.createElement('strong');b.textContent=note.word;
-    var span=document.createElement('span');span.textContent=note.type==='bookmark'?'بوكمارك':note.text;
+    var span=document.createElement('span');
+    span.textContent=note.type==='bookmark'?'بوكمارك':(note.type==='voice'?'🎙 ملاحظة صوتية':note.text);
     var small=document.createElement('small');small.textContent='صفحة '+note.page+' • '+note.location;
     div.appendChild(b);div.appendChild(document.createElement('br'));
     div.appendChild(span);div.appendChild(document.createElement('br'));
@@ -160,11 +205,40 @@ $('saveNoteBtn').onclick=function(){
   var text=$('noteText').value.trim();
   if(!text)return;
   saveNote('text',text);
-  closeBubble();
-  alert('اتحفظت، هتلاقيها في القايمة الجانبية');
+  $('noteText').style.display='none';
+  $('saveNoteBtn').style.display='none';
+  $('noteBtn').style.display='';
 };
-$('bubbleBookmarkBtn').onclick=function(){saveNote('bookmark','');closeBubble();alert('اتحفظ البوكمارك');};
-$('voiceBtn').onclick=function(){alert('الملاحظة الصوتية في مرحلتها الجاية');};
+$('bubbleBookmarkBtn').onclick=function(){saveNote('bookmark','');};
+$('voiceBtn').onclick=function(){
+  if(recording){
+    recorder.stop();
+    return;
+  }
+  if(!navigator.mediaDevices||!window.MediaRecorder){
+    alert('المتصفح ده مش بيدعم التسجيل');
+    return;
+  }
+  navigator.mediaDevices.getUserMedia({audio:true}).then(function(stream){
+    recordChunks=[];
+    recorder=new MediaRecorder(stream);
+    recorder.ondataavailable=function(e){if(e.data.size)recordChunks.push(e.data);};
+    recorder.onstop=function(){
+      recording=false;
+      $('voiceBtn').textContent='ملاحظة صوتية';
+      stream.getTracks().forEach(function(t){t.stop();});
+      var blob=new Blob(recordChunks,{type:recorder.mimeType||'audio/webm'});
+      var reader=new FileReader();
+      reader.onload=function(){saveNote('voice',reader.result);};
+      reader.readAsDataURL(blob);
+    };
+    recorder.start();
+    recording=true;
+    $('voiceBtn').textContent='⏹ إيقاف التسجيل';
+  }).catch(function(){
+    alert('لازم تسمح باستخدام الميكروفون عشان تسجل');
+  });
+};
 $('drawBtn').onclick=function(){alert('الرسم في مرحلته الجاية');};
 
 $('page').addEventListener('pointerdown',function(e){
@@ -188,7 +262,10 @@ $('page').addEventListener('pointercancel',function(){clearTimeout(pressTimer);s
 $('page').addEventListener('click',function(e){
   if(swiped)return;
   var el=e.target.closest?e.target.closest('.word'):null;
-  if(el&&!longPressed){selectWord(el);closeBubble();}
+  if(!el||longPressed)return;
+  selectWord(el);
+  if(el.classList.contains('has-note'))openBubble(el);
+  else closeBubble();
 });
 $('page').addEventListener('contextmenu',function(e){e.preventDefault();});
 
