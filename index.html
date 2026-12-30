@@ -198,5 +198,31 @@ $('hbDl').onclick=async()=>{
 };
 })();
 </script>
+  <script>
+(function(){
+  var list=document.getElementById('notesList');
+  if(list)list.style.display='none';
+
+  function fix(){
+    document.querySelectorAll('#notesView .nv, #notesList .noteItem').forEach(function(el){
+      if(el.textContent.indexOf('بوكمارك')>-1)el.style.display='none';
+    });
+
+    var bm=document.getElementById('bookmarkBtn');
+    if(!bm)return;
+    var notes=[];
+    try{notes=JSON.parse(localStorage.getItem('mushafNotes')||'[]');}catch(e){}
+    var on=notes.some(function(n){
+      return n.type==='bookmark' && typeof page!=='undefined' && n.page===page;
+    });
+    bm.style.background=on?'#ffe08a':'';
+    bm.style.borderRadius='10px';
+    var path=bm.querySelector('path');
+    if(path)path.setAttribute('fill',on?'#c9a959':'none');
+  }
+  fix();
+  setInterval(fix,500);
+})();
+  </script>
 </body>
 </html>
