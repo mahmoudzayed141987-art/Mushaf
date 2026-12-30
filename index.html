@@ -52,7 +52,7 @@ select{width:100%;padding:9px;font:inherit;border:1px solid #d8c49a;border-radiu
 <aside id="drawer">
 <h3 style="margin:0 0 8px">الصفحات</h3>
 <div id="marksList"></div>
-<div id="notesList" style="display:none"></div>
+<div id="notesList"></div>
 <h3 style="margin:22px 0 8px">القارئ</h3>
 <select id="husaryMode">
 <option value="r1">حصري مرتل</option>
@@ -102,46 +102,61 @@ const $=id=>document.getElementById(id);
 const pick=$('surahPick'), mode=$('husaryMode'), audio=$('reciterAudio'), bar=$('bar');
 let segAudio=new Audio(), stopSeg=true;
 const surah=()=>+pick.value||1;
-const pageNo=()=>($('pageNum').textContent.match(/\d+/)||[1])[0];
 
-// الصوت: مرتل ومجود من مصدر مباشر
-pick.innerHTML=Array.from({length:114},(_,i)=>'<option value="'+(i+1)+'">سورة '+(i+1)+'</option>').join('');
-function setSrc(play){
-  const url='https://cdn.mp3quran.net/audio/mahmoud-husary/'+mode.value+'/'+pad(surah())+'.mp3';
-  if(audio.src!==url) audio.src=url;
-  if($('hbTo')&&+$('hbTo').value>AYAH[surah()-1]) $('hbTo').value=AYAH[surah()-1];
-  if(play) audio.play().catch(()=>{});
+// حذف ملاحظة الكلمة المختارة من نفس تخزين app.js
+$('delNoteBtn').onclick=function(){
+  if(typeof selected==='undefined'||!selected){alert('دوس ضغطة طويلة على الكلمة الأول');return;}
+  const loc=selected.dataset.location;
+  let notes=[];
+  try{notes=JSON.parse(localStorage.getItem('mushafNotes')||'[]');}catch(e){}
+  const before=notes.length;
+  notes=notes.filter(n=>n.location!==loc);
+  localStorage.setItem('mushafNotes',JSON.stringify(notes));
+  if(typeof renderNotes==='function')renderNotes();
+  if(typeof markNotes==='function')markNotes();
+  if(typeof showNotesFor==='function')showNotesFor(loc);
+  alert(before>notes.length?'اتحذفت الملاحظة':'مفيش ملاحظة على الكلمة دي');
+};
+
+// الصوتيات
+if(!pick.options.length){
+  pick.innerHTML=Array.from({length:114},(_,i)=>'<option value="'+(i+1)+'">سورة '+(i+1)+'</option>').join('');
+  fetch('https://api.alquran.cloud/v1/surah').then(r=>r.json()).then(j=>{
+    const v=pick.value;
+    pick.innerHTML=j.data.map(s=>'<option value="'+s.number+'">'+s.number+'. '+s.name+'</option>').join('');
+    pick.value=v;
+  }).catch(()=>{});
 }
-fetch('https://api.alquran.cloud/v1/surah').then(r=>r.json()).then(j=>{
-  const v=pick.value;
-  pick.innerHTML=j.data.map(s=>'<option value="'+s.number+'">'+s.number+'. '+s.name+'</option>').join('');
-  pick.value=v;
-}).catch(()=>{});
-pick.onchange=()=>setSrc(false);
-mode.onchange=()=>setSrc(false);
+function setSrc(){
+  const url='https://cdn.mp3quran.net/audio/mahmoud-husary/'+mode.value+'/'+pad(surah())+'.mp3';
+  if(audio.src!==url)audio.src=url;
+  if($('hbTo')&&+$('hbTo').value>AYAH[surah()-1])$('hbTo').value=AYAH[surah()-1];
+}
+pick.addEventListener('change',setSrc);
+mode.addEventListener('change',setSrc);
 
-// شريط التكرار
 function stepper(id,label,val){
   return '<div class="step"><span>'+label+'</span><div style="display:flex;flex-direction:column;align-items:center">'
   +'<button data-step="'+id+'|1">▲</button>'
   +'<input id="'+id+'" type="number" value="'+val+'" min="1">'
   +'<button data-step="'+id+'|-1">▼</button></div></div>';
 }
-$('rowFromTo').innerHTML=stepper('hbFrom','من آية',1)+stepper('hbTo','إلى آية',7);
-$('rowRep').innerHTML=stepper('hbRepA','تكرار الآية',1)+stepper('hbRepS','تكرار المقطع',1);
-bar.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{
-  const p=b.dataset.step.split('|'), inp=$(p[0]);
-  const max=(p[0]==='hbFrom'||p[0]==='hbTo')?AYAH[surah()-1]:99;
-  inp.value=Math.min(max,Math.max(1,(+inp.value||1)+ +p[1]));
-});
-
+if(!$('hbFrom')){
+  $('rowFromTo').innerHTML=stepper('hbFrom','من آية',1)+stepper('hbTo','إلى آية',7);
+  $('rowRep').innerHTML=stepper('hbRepA','تكرار الآية',1)+stepper('hbRepS','تكرار المقطع',1);
+  bar.querySelectorAll('[data-step]').forEach(b=>b.onclick=()=>{
+    const p=b.dataset.step.split('|'), inp=$(p[0]);
+    const max=(p[0]==='hbFrom'||p[0]==='hbTo')?AYAH[surah()-1]:99;
+    inp.value=Math.min(max,Math.max(1,(+inp.value||1)+ +p[1]));
+  });
+}
 audio.addEventListener('play',()=>{bar.style.display='block';stopSeg=false;});
 document.addEventListener('click',e=>{
-  if(bar.style.display!=='none'&&stopSeg&&!bar.contains(e.target)) bar.style.display='none';
+  if(bar.style.display!=='none'&&stopSeg&&!bar.contains(e.target))bar.style.display='none';
 });
 setInterval(()=>{
   const a=(!segAudio.paused)?segAudio:audio;
-  if(a.duration) $('hbSeek').value=a.currentTime/a.duration*100;
+  if(a.duration)$('hbSeek').value=a.currentTime/a.duration*100;
   $('hbTime').textContent=Math.floor(a.currentTime/60)+':'+String(Math.floor(a.currentTime%60)).padStart(2,'0');
   $('hbPlay').textContent=a.paused?'▶':'⏸';
 },400);
@@ -153,16 +168,16 @@ $('hbPlay').onclick=()=>{
 };
 const ayahUrl=(s,a)=>'https://everyayah.com/data/Husary_128kbps/'+pad(s)+pad(a)+'.mp3';
 $('hbSeg').onclick=async()=>{
-  stopSeg=false; audio.pause(); bar.style.display='block';
+  stopSeg=false;audio.pause();bar.style.display='block';
   const from=Math.max(1,+$('hbFrom').value||1);
   const to=Math.min(AYAH[surah()-1],+$('hbTo').value||from);
-  const repA=Math.max(1,+$('hbRepA').value||1), repS=Math.max(1,+$('hbRepS').value||1);
+  const repA=Math.max(1,+$('hbRepA').value||1),repS=Math.max(1,+$('hbRepS').value||1);
   for(let s=0;s<repS&&!stopSeg;s++)
    for(let v=from;v<=to&&!stopSeg;v++)
     for(let r=0;r<repA&&!stopSeg;r++)
       await new Promise(res=>{
         segAudio.src=ayahUrl(surah(),v);
-        segAudio.onended=res; segAudio.onerror=res;
+        segAudio.onended=res;segAudio.onerror=res;
         segAudio.play().catch(res);
       });
   stopSeg=true;
@@ -180,86 +195,6 @@ $('hbDl').onclick=async()=>{
     a.download='husary-'+pad(surah())+'-'+from+'-'+to+'.mp3';a.click();
   }catch(e){window.open(ayahUrl(surah(),from),'_blank');}
   $('hbDl').textContent='⬇ تحميل';
-};
-
-// علامات الصفحات اللي فوق
-const KEY='mushafPageMarks';
-let marks=[];
-try{marks=JSON.parse(localStorage.getItem(KEY)||'[]');}catch(e){}
-const bm=$('bookmarkBtn'), num=$('pageNum'), drawer=$('drawer');
-const current=()=>+(num.textContent.match(/\d+/)||[0])[0];
-function paint(){
-  const on=marks.includes(current());
-  bm.style.background=on?'#ffe08a':'';
-  bm.style.borderRadius='10px';
-  const path=bm.querySelector('path');
-  if(path) path.setAttribute('fill',on?'#c9a959':'none');
-}
-function renderList(){
-  const list=$('marksList');
-  list.innerHTML=marks.length?'':'<p>لسه مفيش صفحات معلّمة.</p>';
-  marks.forEach(p=>{
-    const b=document.createElement('button');
-    b.textContent=p;
-    b.style.cssText='display:block;width:100%;text-align:right;margin:6px 0';
-    b.onclick=()=>{
-      if(typeof loadPage==='function') loadPage(p);
-      drawer.classList.remove('open');
-      $('overlay').classList.remove('open');
-    };
-    list.appendChild(b);
-  });
-}
-bm.addEventListener('click',e=>{
-  e.stopPropagation(); e.preventDefault();
-  const p=current(); if(!p) return;
-  marks=marks.includes(p)?marks.filter(x=>x!==p):[...marks,p].sort((a,b)=>a-b);
-  localStorage.setItem(KEY,JSON.stringify(marks));
-  paint(); renderList();
-});
-paint(); renderList(); setInterval(paint,500);
-
-// الملاحظة الكتابية وحذفها
-$('noteBtn').onclick=()=>{
-  const t=$('noteText');
-  t.style.display='block';
-  t.value=localStorage.getItem('mushafNote-'+pageNo())||'';
-  $('saveNoteBtn').style.display='';
-  t.focus();
-};
-$('saveNoteBtn').onclick=()=>{
-  localStorage.setItem('mushafNote-'+pageNo(),$('noteText').value);
-  alert('اتحفظت الملاحظة');
-};
-$('delNoteBtn').onclick=()=>{
-  localStorage.removeItem('mushafNote-'+pageNo());
-  localStorage.removeItem('mushafVoice-'+pageNo());
-  $('noteText').value='';
-  alert('اتحذفت الملاحظة');
-};
-
-// الملاحظة الصوتية
-let rec=null,chunks=[];
-$('voiceBtn').onclick=async e=>{
-  const btn=e.currentTarget;
-  if(rec&&rec.state==='recording'){rec.stop();return;}
-  try{
-    const stream=await navigator.mediaDevices.getUserMedia({audio:true});
-    rec=new MediaRecorder(stream); chunks=[];
-    rec.ondataavailable=ev=>chunks.push(ev.data);
-    rec.onstop=()=>{
-      stream.getTracks().forEach(t=>t.stop());
-      btn.textContent='ملاحظة صوتية';
-      const r=new FileReader();
-      r.onload=()=>{
-        try{localStorage.setItem('mushafVoice-'+pageNo(),r.result);alert('اتحفظت الملاحظة الصوتية');}
-        catch(err){alert('الملاحظة كبيرة على الحفظ');}
-      };
-      r.readAsDataURL(new Blob(chunks,{type:rec.mimeType}));
-    };
-    rec.start();
-    btn.textContent='⏹ وقّف التسجيل';
-  }catch(err){alert('اسمح بالميكروفون الأول');}
 };
 })();
 </script>
