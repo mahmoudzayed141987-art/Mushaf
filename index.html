@@ -224,5 +224,50 @@ $('hbDl').onclick=async()=>{
   setInterval(fix,500);
 })();
   </script>
+  <script>
+(function(){
+  // شيل v8 من رقم الصفحة
+  setInterval(function(){
+    var num=document.getElementById('pageNum');
+    if(num && num.textContent.indexOf('v8')>-1){
+      num.textContent=num.textContent.replace(/\s*•\s*v8/,'');
+    }
+  },300);
+
+  // دوسة تانية على نفس الكلمة تشيل التظليل
+  document.getElementById('page').addEventListener('click',function(e){
+    var el=e.target.closest?e.target.closest('.word'):null;
+    if(!el)return;
+    if(typeof longPressed!=='undefined' && longPressed)return;
+    if(typeof selected!=='undefined' && selected===el){
+      e.stopPropagation();
+      e.preventDefault();
+      if(typeof selectWord==='function')selectWord(null);
+      if(typeof closeBubble==='function')closeBubble();
+    }
+  },true);
+
+  // البوكمارك يحفظ الصفحة نفسها
+  document.getElementById('bookmarkBtn').onclick=function(){
+    if(typeof page==='undefined')return;
+    var notes=[];
+    try{notes=JSON.parse(localStorage.getItem('mushafNotes')||'[]');}catch(e){}
+    var exists=notes.some(function(n){
+      return n.type==='bookmark' && n.page===page && n.location==='page-'+page;
+    });
+    if(exists){
+      notes=notes.filter(function(n){
+        return !(n.type==='bookmark' && n.page===page && n.location==='page-'+page);
+      });
+      alert('اتشال بوكمارك الصفحة');
+    }else{
+      notes.unshift({type:'bookmark',text:'',page:page,location:'page-'+page,word:'صفحة '+page});
+      alert('اتحفظت الصفحة');
+    }
+    localStorage.setItem('mushafNotes',JSON.stringify(notes));
+    if(typeof renderNotes==='function')renderNotes();
+  };
+})();
+  </script>
 </body>
 </html>
