@@ -16,7 +16,6 @@
   #pageNum { font-weight:700; min-width:70px; text-align:center; }
   main { padding:14px 10px; min-height:calc(100dvh - 112px); }
   .line { display:flex; justify-content:space-between; align-items:center; white-space:nowrap; line-height:1.9; }
-  .line.center { justify-content:center; gap:14px; }
   .word { cursor:pointer; border-radius:6px; padding:0 1px; user-select:none; -webkit-user-select:none; touch-action:manipulation; }
   .word.selected { background:#ffe08a; }
   .surah { justify-content:center; font-weight:700; font-size:22px; border:1px solid #c9a959; border-radius:12px; margin:6px 0; padding:2px; background:#fff6dd; }
@@ -78,23 +77,10 @@
 </div>
 
 <script>
-const DATA = 'https://raw.githubusercontent.com/zonetecde/mushaf-layout/refs/heads/v2/mushaf/QPC2/page-';
+const SOURCES = [
+  'https://cdn.jsdelivr.net/gh/zonetecde/mushaf-layout@v2/mushaf/QPC2/page-',
+  'https://raw.githubusercontent.com/zonetecde/mushaf-layout/refs/heads/v2/mushaf/QPC2/page-'
+];
 const FONT = 'https://verses.quran.foundation/fonts/quran/hafs/v2/woff2/p';
 let page = 3, selected = null, pressTimer = null, longPressed = false;
 const $ = id => document.getElementById(id);
-const pad = n => String(n).padStart(3, '0');
-
-async function loadPage(n) {
-  page = Math.min(604, Math.max(1, n));
-  $('pageNum').textContent = 'صفحة ' + page;
-  $('page').innerHTML = '<div id="status">جاري تحميل الصفحة...</div>';
-  closeBubble();
-  try {
-    const res = await fetch(DATA + pad(page) + '.json');
-    if (!res.ok) throw new Error(res.status);
-    const data = await res.json();
-
-    const style = document.createElement('style');
-    style.textContent = "@font-face{font-family:'p" + page + "';src:url('" + FONT + page + ".woff2') format('woff2');font-display:swap}";
-    document.head.appendChild(style);
-    await document.font
